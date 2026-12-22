@@ -1,1 +1,61 @@
-<%-include('../partials/header')%><section class="wrap section"><h1><%=listing?'Edit':'Add'%> listing</h1><form class="box form" method="post" action="<%=action%>" enctype="multipart/form-data"><div class="two"><label>Type<select name="listing_type"><%['land','building','vehicle'].forEach(t=>{%><option value="<%=t%>" <%=listing?.listing_type===t?'selected':''%>><%=t%></option><%})%></select></label><label>Status<select name="status"><%['active','draft','sold'].forEach(t=>{%><option value="<%=t%>" <%=listing?.status===t?'selected':''%>><%=t%></option><%})%></select></label><%['title','price','dzongkhag','gewog','village','phone','latitude','longitude','map_url'].forEach(k=>{%><label><%=k%><input name="<%=k%>" value="<%=listing?.[k]||''%>" <%=k==='title'||k==='price'?'required':''%>></label><%})%><label>Area<input name="area" value="<%=listing?.details?.area||''%>"></label></div><label>Description<textarea name="description"><%=listing?.description||''%></textarea></label><label>Features<textarea name="features"><%=listing?.details?.features||''%></textarea></label><label>Photos<input type="file" name="photos" multiple accept="image/*"></label><label>Video<input type="file" name="video" accept="video/*"></label><button>Save</button></form><%if(listing){%><div class="grid"><%(listing.listing_media||[]).forEach(m=>{%><article class="card"><%if(m.media_type==='image'){%><img src="<%=m.public_url%>"><%}else{%><video controls src="<%=m.public_url%>"></video><%}%><form method="post" action="/admin/media/<%=m.id%>/delete"><button class="danger">Delete media</button></form></article><%})%></div><%}%></section><%-include('../partials/footer')%>
+<%- include('../partials/header') %>
+<section class="wrap section">
+<h1><%= listing ? 'Edit' : 'Add' %> listing</h1>
+<form class="box form" method="post" action="<%= action %>" enctype="multipart/form-data">
+<div class="two">
+<label>Type<select name="listing_type"><% ['land','building','vehicle'].forEach(t=>{ %><option value="<%= t %>" <%= listing?.listing_type===t?'selected':'' %>><%= t %></option><% }) %></select></label>
+<label>Status<select name="status"><% ['active','draft','sold'].forEach(t=>{ %><option value="<%= t %>" <%= listing?.status===t?'selected':'' %>><%= t %></option><% }) %></select></label>
+<label>Title<input name="title" value="<%= listing?.title||'' %>" required></label>
+<label>Price<input type="number" min="0" step="any" name="price" value="<%= listing?.price??'' %>" required></label>
+<label>Dzongkhag<select name="dzongkhag" id="dzongkhag" required><option value="">Select Dzongkhag</option><% (dzongkhags||[]).forEach(d=>{ %><option value="<%= d.name %>" data-id="<%= d.id %>" <%= listing?.dzongkhag===d.name?'selected':'' %>><%= d.name %></option><% }) %></select></label>
+<label>Gewog<select name="gewog" id="gewog" data-selected="<%= listing?.gewog||'' %>" required><option value="">Select Dzongkhag first</option></select></label>
+<label>Village / Locality<input name="village" value="<%= listing?.village||'' %>"></label>
+<label>Phone<input name="phone" value="<%= listing?.phone||'' %>"></label>
+<label>Latitude<input type="number" step="any" name="latitude" value="<%= listing?.latitude??'' %>"></label>
+<label>Longitude<input type="number" step="any" name="longitude" value="<%= listing?.longitude??'' %>"></label>
+<label>Google Maps URL<input name="map_url" value="<%= listing?.map_url||'' %>"></label>
+<label>Area<input name="area" value="<%= listing?.details?.area||'' %>"></label>
+</div>
+<label>Description<textarea name="description"><%= listing?.description||'' %></textarea></label>
+<label>Features<textarea name="features"><%= listing?.details?.features||'' %></textarea></label>
+<label>Photos<input type="file" name="photos" multiple accept="image/*"></label>
+<label>Video<input type="file" name="video" accept="video/*"></label>
+<button type="submit">Save</button>
+</form>
+<% if(listing){ %><div class="grid"><% (listing.listing_media||[]).forEach(m=>{ %><article class="card"><% if(m.media_type==='image'){ %><img src="<%= m.public_url %>" alt="Listing photo"><% } else { %><video controls src="<%= m.public_url %>"></video><% } %><form method="post" action="/admin/media/<%= m.id %>/delete"><button class="danger" type="submit">Delete media</button></form></article><% }) %></div><% } %>
+</section>
+<script>
+(function(){
+  const dz=document.getElementById('dzongkhag');
+  const gw=document.getElementById('gewog');
+  if(!dz||!gw)return;
+  const original=gw.dataset.selected||'';
+  let serial=0;
+  async function loadGewogs(selected=''){
+    const current=++serial;
+    const id=dz.selectedOptions[0]?.dataset.id;
+    gw.replaceChildren(new Option(id?'Loading Gewogs...':'Select Dzongkhag first',''));
+    gw.disabled=true;
+    if(!id)return;
+    try{
+      const response=await fetch('/api/gewogs?'+new URLSearchParams({dzongkhag_id:id}));
+      if(!response.ok)throw Error('HTTP '+response.status);
+      const result=await response.json();
+      if(current!==serial)return;
+      gw.replaceChildren(new Option('Select Gewog',''));
+      for(const item of result.gewogs||[]){
+        const option=new Option(item.name,item.name);
+        if(item.name===selected)option.selected=true;
+        gw.add(option);
+      }
+    }catch(err){
+      if(current!==serial)return;
+      console.error('Gewog loading failed',err);
+      gw.replaceChildren(new Option('Unable to load Gewogs',''));
+    }finally{if(current===serial)gw.disabled=false;}
+  }
+  dz.addEventListener('change',()=>loadGewogs());
+  loadGewogs(original);
+})();
+</script>
+<%- include('../partials/footer') %>
