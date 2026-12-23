@@ -19,6 +19,24 @@ app.get('/admin',requireAdmin,async(q,s,n)=>{try{const [{data:listings},{data:co
 app.get('/admin/hero/new',requireAdmin,(q,s)=>s.render('admin/hero-form'));
 app.post('/admin/hero',requireAdmin,upload.single('media'),async(q,s,n)=>{try{if(!q.file)throw new Error('Choose a video or image.');const m=await saveMedia(q.file,'hero','slides',Number(q.body.sort_order)||0);const {error}=await admin.from('hero_slides').insert({title:q.body.title||null,caption:q.body.caption||null,media_type:m.media_type,storage_path:m.storage_path,public_url:m.public_url,sort_order:Number(q.body.sort_order)||0,active:true});if(error){await admin.storage.from('site-media').remove([m.storage_path]);throw error}s.redirect('/admin')}catch(e){n(e)}});
 app.post('/admin/hero/:id/delete',requireAdmin,async(q,s,n)=>{try{const {data,error}=await admin.from('hero_slides').select('*').eq('id',q.params.id).single();if(error)throw error;if(data.storage_path)await admin.storage.from('site-media').remove([data.storage_path]);await admin.from('hero_slides').delete().eq('id',q.params.id);s.redirect('/admin')}catch(e){n(e)}});
+/* ZHIWATECH_ADMIN_LOCATION_DATA_V1 */
+// Load locations into EJS locals before Add/Edit Listing routes.
+// This does not modify login, save, media upload or deletion handlers.
+app.use('/admin/listings', async (req, res, next) => {
+  const p = req.path;
+  if (!(req.method === 'GET' && (p === '/new' || /^\/[^/]+\/edit\/?$/.test(p)))) return next();
+  try {
+    const { data, error } = await admin.from('dzongkhags')
+      .select('id,name').eq('active', true).order('name');
+    if (error) throw error;
+    res.locals.dzongkhags = data || [];
+    next();
+  } catch (err) {
+    console.error('Could not load Dzongkhags for listing form:', err);
+    next(err);
+  }
+});
+
 app.get('/admin/listings/new',requireAdmin,(q,s)=>s.render('admin/listing-form',{listing:null,action:'/admin/listings'}));
 app.post('/admin/listings',requireAdmin,upload.fields([{name:'photos',maxCount:8},{name:'video',maxCount:1}]),async(q,s,n)=>{let id;try{const {data,error}=await admin.from('listings').insert({...listingPayload(q.body),created_by:q.session.user.id}).select('id').single();if(error)throw error;id=data.id;for(const [i,f] of [...(q.files?.photos||[]),...(q.files?.video||[])].entries()){const m=await saveMedia(f,'listings',id,i);await admin.from('listing_media').insert({listing_id:id,...m})}s.redirect('/admin')}catch(e){if(id)await admin.from('listings').delete().eq('id',id);n(e)}});
 app.get('/admin/listings/:id/edit',requireAdmin,async(q,s,n)=>{try{const {data,error}=await admin.from('listings').select('*,listing_media(*)').eq('id',q.params.id).single();if(error)throw error;s.render('admin/listing-form',{listing:data,action:`/admin/listings/${data.id}/edit`});}catch(e){n(e)}});

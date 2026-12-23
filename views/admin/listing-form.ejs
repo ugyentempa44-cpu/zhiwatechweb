@@ -7,7 +7,11 @@
 <label>Status<select name="status"><% ['active','draft','sold'].forEach(t=>{ %><option value="<%= t %>" <%= listing?.status===t?'selected':'' %>><%= t %></option><% }) %></select></label>
 <label>Title<input name="title" value="<%= listing?.title||'' %>" required></label>
 <label>Price<input type="number" min="0" step="any" name="price" value="<%= listing?.price??'' %>" required></label>
+<<<<<<< HEAD
 <label>Dzongkhag<select name="dzongkhag" id="dzongkhag" required><option value="">Select Dzongkhag</option><% (dzongkhags||[]).forEach(d=>{ %><option value="<%= d.name %>" data-id="<%= d.id %>" <%= listing?.dzongkhag===d.name?'selected':'' %>><%= d.name %></option><% }) %></select></label>
+=======
+<label>Dzongkhag<select name="dzongkhag" id="dzongkhag" required><option value="">Select Dzongkhag</option><% (typeof dzongkhags !== 'undefined' ? dzongkhags : []).forEach(d=>{ %>{ %><option value="<%= d.name %>" data-id="<%= d.id %>" <%= listing?.dzongkhag===d.name?'selected':'' %>><%= d.name %></option><% }) %></select></label>
+>>>>>>> 3d99a53 (Fix Dzongkhag and Gewog dropdowns)
 <label>Gewog<select name="gewog" id="gewog" data-selected="<%= listing?.gewog||'' %>" required><option value="">Select Dzongkhag first</option></select></label>
 <label>Village / Locality<input name="village" value="<%= listing?.village||'' %>"></label>
 <label>Phone<input name="phone" value="<%= listing?.phone||'' %>"></label>
