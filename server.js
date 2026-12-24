@@ -45,4 +45,50 @@ app.post('/admin/media/:id/delete',requireAdmin,async(q,s,n)=>{try{const {data:m
 app.post('/admin/listings/:id/delete',requireAdmin,async(q,s,n)=>{try{const {data}=await admin.from('listing_media').select('storage_path').eq('listing_id',q.params.id);const paths=(data||[]).map(x=>x.storage_path);if(paths.length)await admin.storage.from('site-media').remove(paths);await admin.from('listing_media').delete().eq('listing_id',q.params.id);await admin.from('listings').delete().eq('id',q.params.id);s.redirect('/admin')}catch(e){n(e)}});
 app.get('/admin/content/new',requireAdmin,(q,s)=>s.render('admin/content-form'));app.post('/admin/content',requireAdmin,upload.fields([{name:'photos',maxCount:6},{name:'video',maxCount:1}]),async(q,s,n)=>{let id;try{const b=q.body,{data,error}=await admin.from('content_items').insert({kind:b.kind,topic:b.topic,summary:b.summary,content:b.content,location:b.location,deadline:b.deadline||null,published:b.published==='true'}).select('id').single();if(error)throw error;id=data.id;for(const [i,f] of [...(q.files?.photos||[]),...(q.files?.video||[])].entries()){const m=await saveMedia(f,b.kind,id,i);await admin.from('content_media').insert({content_id:id,...m})}s.redirect('/admin')}catch(e){if(id)await admin.from('content_items').delete().eq('id',id);n(e)}});app.post('/admin/content/:id/delete',requireAdmin,async(q,s,n)=>{try{const {data}=await admin.from('content_media').select('storage_path').eq('content_id',q.params.id);const paths=(data||[]).map(x=>x.storage_path);if(paths.length)await admin.storage.from('site-media').remove(paths);await admin.from('content_items').delete().eq('id',q.params.id);s.redirect('/admin')}catch(e){n(e)}});
 app.get('/admin/team/new',requireAdmin,(q,s)=>s.render('admin/team-form'));app.post('/admin/team',requireAdmin,upload.single('photo'),async(q,s,n)=>{try{let photo_url=null,storage_path=null;if(q.file){const m=await saveMedia(q.file,'team','profiles');photo_url=m.public_url;storage_path=m.storage_path}await admin.from('team_members').insert({name:q.body.name,position:q.body.position,details:q.body.details,photo_url,storage_path,sort_order:Number(q.body.sort_order)||0,active:true});s.redirect('/admin')}catch(e){n(e)}});app.post('/admin/team/:id/delete',requireAdmin,async(q,s,n)=>{try{const {data}=await admin.from('team_members').select('storage_path').eq('id',q.params.id).single();if(data?.storage_path)await admin.storage.from('site-media').remove([data.storage_path]);await admin.from('team_members').delete().eq('id',q.params.id);s.redirect('/admin')}catch(e){n(e)}});
-app.use((e,q,s,n)=>{console.error(e);s.status(500).render('message',{title:'Something went wrong',message:process.env.NODE_ENV==='production'?'Please try again.':e.message})});app.listen(Number(process.env.PORT)||3000,'0.0.0.0',()=>console.log('ZhiwaTech running'));
+app.use((e,q,s,n)=>{console.error(e);s.status(500).render('message',{title:'Something went wrong',message:process.env.NODE_ENV==='production'?'Please try again.':e.message})});
+// ==========================================
+// ZHIWATECH - GEWOG DROPDOWN API
+// ==========================================
+
+app.get('/api/gewogs', async (req, res) => {
+  try {
+    const dzongkhagId = String(
+      req.query.dzongkhag_id || ''
+    ).trim();
+
+    if (!dzongkhagId) {
+      return res.json({
+        gewogs: []
+      });
+    }
+
+    const { data, error } = await admin
+      .from('gewogs')
+      .select('id, name')
+      .eq('dzongkhag_id', dzongkhagId)
+      .eq('active', true)
+      .order('name');
+
+    if (error) {
+      console.error('Supabase Gewog error:', error);
+
+      return res.status(500).json({
+        gewogs: [],
+        error: 'Unable to retrieve Gewogs'
+      });
+    }
+
+    return res.json({
+      gewogs: data || []
+    });
+
+  } catch (error) {
+    console.error('Gewog API error:', error);
+
+    return res.status(500).json({
+      gewogs: [],
+      error: 'Unable to load Gewogs'
+    });
+  }
+});
+app.listen(Number(process.env.PORT)||3000,'0.0.0.0',()=>console.log('ZhiwaTech running'));
